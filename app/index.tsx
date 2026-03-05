@@ -1,11 +1,13 @@
 import { BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
 import { useState } from 'react';
 import { Button, StyleSheet, Text, View } from 'react-native';
+import { fetchProduct } from '../src/api/fetchProduct';
 
 export default function Index() {
   const [permission, requestPermission] = useCameraPermissions();
   const [scannedBarcode, setScannedBarcode] = useState<string | null>(null);
-
+  const [openCamera, setOpenCamera] = useState(false);
+  const [product, setProduct] = useState<{ name: string; brand: string } | null>(null);
   if (!permission) {
     // Camera permissions are still loading.
     return <View />;
@@ -21,21 +23,45 @@ export default function Index() {
     );
   }
 
-  const handleBarcode = ({ raw }: BarcodeScanningResult) => {
-    setScannedBarcode(raw ?? null);
+  const handleBarcode = async ({ raw }: BarcodeScanningResult) => {
+    setOpenCamera(false);
+    if (raw) {
+      setScannedBarcode(raw);
+      console.log(raw);
+      const fetchedProduct = await fetchProduct(raw);
+      setProduct(fetchedProduct);
+    }
   };
 
   return (
     <View style={styles.container}>
-      <CameraView
-        onBarcodeScanned={handleBarcode}
-        barcodeScannerSettings={{
-          barcodeTypes: ['ean13'],
-        }}
-        style={styles.camera}
-        facing={'back'}
-      />
-      {scannedBarcode && <Text style={styles.barcode}>Viivakoodi: {scannedBarcode}</Text>}
+      {openCamera ? (
+        <CameraView
+          onBarcodeScanned={handleBarcode}
+          barcodeScannerSettings={{
+            barcodeTypes: ['ean13'],
+          }}
+          style={styles.camera}
+          facing={'back'}
+        />
+      ) : (
+        <Button onPress={() => setOpenCamera(true)} title="Skannaa viivakoodi" />
+      )}
+      {}
+      {product ? (
+        <View style={styles.product}>
+          <Text style={styles.productText}>Skannattu viivakoodi: {scannedBarcode}</Text>
+          <Text style={styles.productText}>Tuote: {product?.name}</Text>
+          <Text style={styles.productText}>Merkki: {product?.brand}</Text>
+        </View>
+      ) : (
+        scannedBarcode && (
+          <View style={styles.product}>
+            <Text style={styles.productText}>Skannattu viivakoodi: {scannedBarcode}</Text>
+            <Text style={styles.productText}>Tuotetta ei löytynyt tietokannasta.</Text>
+          </View>
+        )
+      )}
     </View>
   );
 }
@@ -53,13 +79,14 @@ const styles = StyleSheet.create({
   camera: {
     flex: 1,
   },
-  barcode: {
+  product: {
     position: 'absolute',
     bottom: 64,
-    flexDirection: 'row',
-    textAlign: 'center',
     backgroundColor: '#000',
-    color: '#ffffff',
     width: '100%',
+  },
+  productText: {
+    color: '#ffffff',
+    textAlign: 'center',
   },
 });
